@@ -40,4 +40,21 @@ if ($metadata.ssh_keys -and $metadata.ssh_keys.Count -gt 0) {
     & "$ScriptDir\apply-ssh-keys.ps1" -Username $metadata.username -SshKeys $metadata.ssh_keys
 }
 
+# 5. PlusClouds agent (plusclouds.exe + agent.yaml at the ISO root)
+# A failure here is logged but does not discard the configuration applied above.
+$agentFailed = $false
+try {
+    & "$ScriptDir\deploy-service.ps1"
+} catch {
+    $agentFailed = $true
+    $msg = "PlusClouds agent deployment failed: $($_.Exception.Message)"
+    Write-Warning $msg
+    try {
+        if ([System.Diagnostics.EventLog]::SourceExists('PlusCloudsConfigure')) {
+            Write-EventLog -LogName Application -Source 'PlusCloudsConfigure' -EntryType Error -EventId 2 -Message $msg
+        }
+    } catch { }
+}
+
+if ($agentFailed) { exit 1 }
 Write-Host "==> Configuration applied successfully."
