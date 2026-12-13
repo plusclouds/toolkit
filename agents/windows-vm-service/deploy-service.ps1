@@ -20,9 +20,41 @@ $LogDir = Join-Path $InstallDir 'logs'
 $Exe = Join-Path $InstallDir 'plusclouds.exe'
 $Config = Join-Path $InstallDir 'agent.yaml'
 
-foreach ($d in @($InstallDir, $LogDir)) {
-    if (-not (Test-Path $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
+# Create the install dir and lock it down BEFORE any file (agent.yaml holds the API key,
+# plusclouds.exe runs as SYSTEM) is written. C:\ProgramData lets any local user create
+# subdirectories, so a pre-existing dir may be attacker-owned or a junction.
+function Test-Reparse([string]$Path) {
+    return [bool]((Get-Item -LiteralPath $Path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)
 }
+function Test-TrustedOwner([string]$Path) {
+    $owner = (Get-Acl -LiteralPath $Path).Owner
+    return ($owner -in @('NT AUTHORITY\SYSTEM', 'BUILTIN\Administrators'))
+}
+if (Test-Path -LiteralPath $InstallDir) {
+    $item = Get-Item -LiteralPath $InstallDir -Force
+    $bad = (Test-Reparse $InstallDir) -or -not (Test-TrustedOwner $InstallDir)
+    if ($bad) {
+        # Untrusted pre-existing dir: remove it (junction: remove the link only) and start clean.
+        if (Test-Reparse $InstallDir) { $item.Delete() }
+        else { Remove-Item -LiteralPath $InstallDir -Recurse -Force }
+    }
+}
+if (-not (Test-Path -LiteralPath $InstallDir)) {
+    New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
+}
+if (Test-Reparse $InstallDir) { throw "$InstallDir is a reparse point; refusing to continue" }
+
+& icacls.exe $InstallDir /setowner 'SYSTEM' /T /C | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "icacls /setowner failed on $InstallDir (exit $LASTEXITCODE)" }
+& icacls.exe $InstallDir /inheritance:r /grant:r 'SYSTEM:(OI)(CI)F' 'Administrators:(OI)(CI)F' /T /C | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "icacls failed on $InstallDir (exit $LASTEXITCODE)" }
+
+# Nothing inside may be a link (a planted junction/symlink could redirect writes).
+$links = Get-ChildItem -LiteralPath $InstallDir -Recurse -Force |
+    Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }
+if ($links) { throw "Reparse point(s) found inside ${InstallDir}: $($links.FullName -join ', ')" }
+
+if (-not (Test-Path -LiteralPath $LogDir)) { New-Item -ItemType Directory -Path $LogDir -Force | Out-Null }
 
 # Copy (ISO is read-only, so a move is impossible). Returns $true if the file changed.
 function Install-File([string]$Name, [string]$Dest) {
@@ -53,10 +85,6 @@ $exeChanged = Install-File 'plusclouds.exe' $Exe
 $cfgChanged = Install-File 'agent.yaml' $Config
 
 if (-not (Test-Path $Exe)) { throw "Agent binary missing at $Exe" }
-
-# Restrict install dir to SYSTEM + Administrators (agent.yaml holds the API key).
-& icacls.exe $InstallDir /inheritance:r /grant:r 'SYSTEM:(OI)(CI)F' 'Administrators:(OI)(CI)F' | Out-Null
-if ($LASTEXITCODE -ne 0) { throw "icacls failed on $InstallDir (exit $LASTEXITCODE)" }
 
 $action = New-ScheduledTaskAction -Execute $Exe -WorkingDirectory $InstallDir
 $trigger = New-ScheduledTaskTrigger -AtStartup

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-13T13:52:49Z",
+  "generated_at": "2026-12-13T14:19:20Z",
   "files": {
     "agents/backup-agent/README.md": {"sha256": "18e6c912255647aa52fa804ff6d6c2a7eba278da4910b3ddefa137fda4c79fc1", "size": 1901},
     "agents/storaged/README.md": {"sha256": "daec070d647ec6cd3df8737d227c968dc54dab4a7fc725ae182f604b24081eb3", "size": 395},
@@ -12,7 +12,7 @@
     "agents/vm-service/plusclouds.service": {"sha256": "33ff52e3656af5744ddf7f495b98baa1621df6b5bd73cd223b2a175086206321", "size": 198},
     "agents/vm-service/plusclouds.sh": {"sha256": "c485598cacd481e24f876f40600fe5577305954a23a8a4b7ad531e640d76bd5e", "size": 1189},
     "agents/vm-service/startup.sh": {"sha256": "3dcc370977625cbfe230dec7d90a3fdeb820f4a193d1a29b4f5e8f4c1af942f0", "size": 1250},
-    "agents/windows-vm-service/deploy-service.ps1": {"sha256": "b99591a3042b56ff331f55822d52c3c0dbfe2da5190744c39c4bf30815c142b7", "size": 3693},
+    "agents/windows-vm-service/deploy-service.ps1": {"sha256": "19b1ac81e41a971436c552e19b1a8d937e33708ecff42bb68dd04c73578e663a", "size": 5283},
     "agents/windows-vm-service/register-startup-task.ps1": {"sha256": "e56ffbdc12e351e9571bf2875e8f57142bbe10edeaf627d06d87c315fa775da6", "size": 2323},
     "capabilities/apply-configuration/linux.yml": {"sha256": "5ce12ed7e161cad67731db012ffbb18d09ddd8258bcd04e419a70f34364692e4", "size": 2261},
     "capabilities/apply-configuration/windows.ps1": {"sha256": "d0b747fd2b17eb279af5e4a785548ce5f09770c1e5a819b7ab8ad23bc8e61a9f", "size": 1957},
