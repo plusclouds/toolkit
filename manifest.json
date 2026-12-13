@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-13T14:19:20Z",
+  "generated_at": "2026-12-13T14:50:41Z",
   "files": {
     "agents/backup-agent/README.md": {"sha256": "18e6c912255647aa52fa804ff6d6c2a7eba278da4910b3ddefa137fda4c79fc1", "size": 1901},
     "agents/storaged/README.md": {"sha256": "daec070d647ec6cd3df8737d227c968dc54dab4a7fc725ae182f604b24081eb3", "size": 395},
@@ -12,7 +12,7 @@
     "agents/vm-service/plusclouds.service": {"sha256": "33ff52e3656af5744ddf7f495b98baa1621df6b5bd73cd223b2a175086206321", "size": 198},
     "agents/vm-service/plusclouds.sh": {"sha256": "c485598cacd481e24f876f40600fe5577305954a23a8a4b7ad531e640d76bd5e", "size": 1189},
     "agents/vm-service/startup.sh": {"sha256": "3dcc370977625cbfe230dec7d90a3fdeb820f4a193d1a29b4f5e8f4c1af942f0", "size": 1250},
-    "agents/windows-vm-service/deploy-service.ps1": {"sha256": "19b1ac81e41a971436c552e19b1a8d937e33708ecff42bb68dd04c73578e663a", "size": 5283},
+    "agents/windows-vm-service/deploy-service.ps1": {"sha256": "5bcbe8f87e1bee2a09eeba7dd4ecf26b7c2210cc6f9d351a50d39ce154e4e14a", "size": 5037},
     "agents/windows-vm-service/register-startup-task.ps1": {"sha256": "e56ffbdc12e351e9571bf2875e8f57142bbe10edeaf627d06d87c315fa775da6", "size": 2323},
     "capabilities/apply-configuration/linux.yml": {"sha256": "5ce12ed7e161cad67731db012ffbb18d09ddd8258bcd04e419a70f34364692e4", "size": 2261},
     "capabilities/apply-configuration/windows.ps1": {"sha256": "d0b747fd2b17eb279af5e4a785548ce5f09770c1e5a819b7ab8ad23bc8e61a9f", "size": 1957},
@@ -22,7 +22,7 @@
     "capabilities/apply-ssh-keys/linux.yml": {"sha256": "bbf4ee6e2ff57211a98335c8698f1f1bf3e1abd1024c5a83df9e5d455f528098", "size": 1349},
     "capabilities/apply-ssh-keys/windows.ps1": {"sha256": "246a94efda775479980d6b832ce8e3e641ff38d470a704afade7aa7527c9fc10", "size": 1984},
     "capabilities/change-hostname/linux.yml": {"sha256": "6f61a0399cd67e44874c9839758e5ee7deeff24b60cb40c7676a61809ddcd9d3", "size": 834},
-    "capabilities/change-hostname/windows.ps1": {"sha256": "75dda19de2c8b190e20fa0f2ded9f1ce11a313873e8378bf24d6e7d2f6b67a47", "size": 397},
+    "capabilities/change-hostname/windows.ps1": {"sha256": "8dc9302c7ce9f106c432495cbd38beead14496e65aa0525c0021b5cb3751773c", "size": 731},
     "capabilities/change-password/linux.yml": {"sha256": "210db89921963f7518a3027c3c68572ad051bf5a1def9dd8b200927b65383b6b", "size": 1368},
     "capabilities/change-password/windows.ps1": {"sha256": "ac680875cd4447920014191bf295e090977ad86b37d3b7ca99bbb1aa2f30596f", "size": 910},
     "capabilities/client-monitoring/linux.sh": {"sha256": "a68dfdf6082e1033679dbfed431c73f9ef1e8ebba00eff543b5d2b7daf0f8464", "size": 2405},

@@ -5,7 +5,12 @@ param(
 
 $current = $env:COMPUTERNAME
 
-if ($current -eq $Hostname) {
+# $env:COMPUTERNAME is the NetBIOS name: upper-cased and truncated to 15 characters.
+# Compare against the same form of the requested name, otherwise a longer or
+# mixed-case hostname never matches and Rename-Computer throws NewNameIsOldName.
+$netbios = if ($Hostname.Length -gt 15) { $Hostname.Substring(0, 15) } else { $Hostname }
+
+if ($current -ieq $netbios) {
     Write-Host "Hostname already set to '$Hostname', skipping."
     return
 }
