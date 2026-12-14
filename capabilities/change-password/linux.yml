@@ -14,6 +14,13 @@
 # locked root account; other distros (AlmaLinux, Debian) don't, so we grant
 # it explicitly here to get the same sudo-first experience everywhere.
 # validate runs visudo before installing, so a bad file is never written.
+# Minimal Debian installs ship without sudo (no /etc/sudoers.d, no visudo),
+# so install it first.
+- name: Ensure sudo is installed
+  package:
+    name: sudo
+    state: present
+
 - name: Grant {{ vm_user }} passwordless sudo
   copy:
     dest: "/etc/sudoers.d/{{ vm_user }}"
