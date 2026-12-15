@@ -36,6 +36,11 @@ sudo rm -f /etc/ssh/ssh_host_*
 
 # Clear machine-id (important for unique instances)
 sudo truncate -s 0 /etc/machine-id
+# Second copy on Debian-family images; systemd would re-seed the ID from it.
+if [ -d /var/lib/dbus ]; then
+  sudo rm -f /var/lib/dbus/machine-id
+  sudo ln -s /etc/machine-id /var/lib/dbus/machine-id
+fi
 
 # Clear temp files and logs
 sudo rm -rf /tmp/* /var/tmp/*
