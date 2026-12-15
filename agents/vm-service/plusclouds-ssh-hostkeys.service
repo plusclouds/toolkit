@@ -1,0 +1,14 @@
+[Unit]
+Description=Generate missing SSH host keys before sshd starts
+DefaultDependencies=no
+After=local-fs.target
+Before=sysinit.target ssh.service sshd.service ssh.socket sshd.socket
+ConditionPathExists=/usr/bin/ssh-keygen
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/ssh-keygen -A
+RemainAfterExit=true
+
+[Install]
+WantedBy=sysinit.target
