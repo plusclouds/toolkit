@@ -3,110 +3,150 @@
   apt:
     name:
       - cloud-guest-utils   # growpart
-      - util-linux          # sfdisk, partprobe
-      - gdisk               # sgdisk (if GPT)
+      - parted              # partprobe
+      - util-linux          # lsblk, findmnt, blkid
+      - gdisk               # sgdisk (GPT)
       - lvm2                # pvresize, lvextend
       - xfsprogs            # xfs_growfs (if XFS)
     state: present
     update_cache: true
 
-- name: Detect root filesystem device
+# Generic root-disk growth. Nothing here assumes a disk name (xvda, vda,
+# nvme0n1...), a partition scheme, or LVM: the layout is detected first and
+# unsupported layouts (encrypted, RAID, ...) are skipped with a message
+# instead of failing the whole configuration run.
+#
+# Supported root layouts:
+#   - filesystem on a partition            -> growpart, resize filesystem
+#   - filesystem on a whole disk           -> resize filesystem
+#   - filesystem on an LVM logical volume  -> growpart every PV that sits on a
+#     partition, pvresize, lvextend, resize filesystem
+# Filesystems: ext2/3/4, xfs, btrfs.
+
+- name: Detect root filesystem source device
   command: findmnt -n -o SOURCE /
-  register: root_device
+  register: root_source
+  changed_when: false
 
-- name: Detect base disk
-  command: lsblk -no PKNAME {{ root_device.stdout }}
-  register: base_disk_raw
+- name: Detect root filesystem type
+  command: findmnt -n -o FSTYPE /
+  register: root_fstype_raw
+  changed_when: false
+
+- name: Set root device and filesystem facts
+  set_fact:
+    # btrfs reports "/dev/vda2[/@]"; strip the subvolume suffix
+    root_device: "{{ root_source.stdout | trim | regex_replace('\\[.*\\]$', '') }}"
+    root_fstype: "{{ root_fstype_raw.stdout | trim }}"
+
+- name: Detect root device type (part, lvm, disk, crypt, raid...)
+  command: lsblk -no TYPE {{ root_device }}
+  register: root_type_raw
+  changed_when: false
   failed_when: false
 
-- name: Set base disk (fallback to xvda if LVM device has no parent)
+- name: Set root device type
   set_fact:
-    base_disk: "{{ base_disk_raw.stdout | trim if base_disk_raw.stdout | trim != '' else 'xvda' }}"
+    root_type: "{{ (root_type_raw.stdout | trim).split('\n')[0] or 'unknown' }}"
 
-- name: Detect partition number
+- name: Set disk resize support flag
   set_fact:
-    part_number: "{{ root_device.stdout | regex_search('[0-9]+$') }}"
+    disk_resize_supported: "{{ root_type in ['part', 'lvm', 'disk'] and root_fstype in ['ext2', 'ext3', 'ext4', 'xfs', 'btrfs'] }}"
 
-- name: Detect if root is on an LVM logical volume
-  command: lsblk -no TYPE {{ root_device.stdout }}
-  register: root_device_type
-  failed_when: false
+- name: Report unsupported root layout
+  debug:
+    msg: >-
+      Skipping disk resize: root is {{ root_device }} (type {{ root_type }},
+      filesystem {{ root_fstype }}), which this capability does not grow.
+  when: not disk_resize_supported
 
-- name: Set LVM flag
-  set_fact:
-    is_lvm: "{{ 'lvm' in root_device_type.stdout }}"
-
-- name: Detect physical partition backing the LVM PV
-  shell: pvs --noheadings -o pv_name | tr -d ' '
-  register: lvm_pv
-  when: is_lvm
-  failed_when: false
-
-- name: Set LVM physical partition
-  set_fact:
-    lvm_pv_device: "{{ lvm_pv.stdout_lines | first | default('/dev/' + base_disk + part_number) }}"
-  when: is_lvm
-
-- name: Reread partition table
-  command: /usr/sbin/partprobe /dev/{{ base_disk }}
-  failed_when: false
-
-- name: Wait for kernel to settle
-  pause:
-    seconds: 2
-
-- name: Grow root partition to maximum size
-  command: /usr/bin/growpart /dev/{{ base_disk }} {{ part_number }}
-  register: growpart_result
+- name: Grow root disk
+  when: disk_resize_supported
   environment:
-    PATH: "/usr/sbin:/sbin:/usr/bin:/bin"
-  failed_when: false
-  changed_when: growpart_result.rc == 0
-  when: not is_lvm or part_number != ''
+    # sbin dirs are missing from PATH in non-login shells
+    PATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+  block:
+    - name: Detect volume group of the root logical volume
+      command: lvs --noheadings -o vg_name {{ root_device }}
+      register: root_vg
+      changed_when: false
+      when: root_type == 'lvm'
 
-# --- LVM path ---
+    - name: Detect physical volumes of that volume group
+      command: pvs --noheadings -o pv_name --select vg_name={{ root_vg.stdout | trim }}
+      register: root_pvs
+      changed_when: false
+      when: root_type == 'lvm'
 
-- name: Resize LVM physical volume
-  command: pvresize {{ lvm_pv_device }}
-  when: is_lvm
+    # Devices that may need their partition grown: every PV for LVM, the root
+    # partition itself otherwise (a whole-disk filesystem has no partition).
+    - name: Set devices to grow
+      set_fact:
+        grow_targets: >-
+          {{ (root_pvs.stdout_lines | map('trim') | reject('equalto', '') | list)
+             if root_type == 'lvm'
+             else ([root_device] if root_type == 'part' else []) }}
 
-- name: Extend LVM logical volume to use all free space
-  command: lvextend -l +100%FREE {{ root_device.stdout }}
-  when: is_lvm
-  failed_when: false
+    # The shell block resolves the parent disk and partition number from sysfs
+    # (works for sdaN, vdaN, xvdaN, nvme0n1pN, mmcblk0pN) and skips devices
+    # that are not partitions (e.g. an LVM PV on a whole disk).
+    # growpart exits non-zero when there is nothing to grow (NOCHANGE); that
+    # is not an error.
+    - name: Grow partition backing {{ item }}
+      shell: |
+        set -u
+        dev=$(readlink -f "{{ item }}")
+        name=${dev##*/}
+        if [ ! -r "/sys/class/block/$name/partition" ]; then
+          echo "SKIP: $dev is not a partition"
+          exit 0
+        fi
+        part=$(cat "/sys/class/block/$name/partition")
+        disk=$(lsblk -no PKNAME "$dev" | head -n1)
+        # Move the GPT backup header to the end of a grown disk. Only on GPT:
+        # sgdisk would otherwise convert an MBR disk.
+        if [ "$(blkid -p -o value -s PTTYPE "/dev/$disk" 2>/dev/null)" = "gpt" ]; then
+          sgdisk -e "/dev/$disk" >/dev/null 2>&1 || true
+        fi
+        partprobe "/dev/$disk" >/dev/null 2>&1 || true
+        if out=$(growpart "/dev/$disk" "$part" 2>&1); then
+          echo "GREW: /dev/$disk partition $part"
+        elif echo "$out" | grep -q '^NOCHANGE'; then
+          echo "NOCHANGE: $out"
+        else
+          echo "WARN: growpart /dev/$disk $part failed: $out"
+        fi
+      args:
+        executable: /bin/bash
+      register: growpart_result
+      loop: "{{ grow_targets }}"
+      changed_when: "'GREW' in growpart_result.stdout"
 
-- name: Detect root filesystem type (LVM)
-  command: findmnt -n -o FSTYPE /
-  register: root_fstype_lvm
-  when: is_lvm
+    - name: Wait for kernel to settle
+      pause:
+        seconds: 2
 
-- name: Resize ext4 filesystem on LVM volume
-  command: /sbin/resize2fs {{ root_device.stdout }}
-  when:
-    - is_lvm
-    - "'ext4' in root_fstype_lvm.stdout"
+    - name: Resize LVM physical volume {{ item }}
+      command: pvresize {{ item }}
+      loop: "{{ grow_targets }}"
+      when: root_type == 'lvm'
 
-- name: Resize XFS filesystem on LVM volume
-  command: xfs_growfs /
-  when:
-    - is_lvm
-    - "'xfs' in root_fstype_lvm.stdout"
+    # rc 5 / "matches existing size" when there is no free space is fine
+    - name: Extend LVM logical volume to use all free space
+      command: lvextend -l +100%FREE {{ root_device }}
+      register: lvextend_result
+      changed_when: lvextend_result.rc == 0
+      failed_when: false
+      when: root_type == 'lvm'
 
-# --- Non-LVM path ---
+    - name: Resize ext filesystem
+      command: resize2fs {{ root_device }}
+      when: root_fstype in ['ext2', 'ext3', 'ext4']
 
-- name: Detect root filesystem type (plain)
-  command: findmnt -n -o FSTYPE /
-  register: root_fstype_plain
-  when: not is_lvm
+    - name: Resize XFS filesystem
+      command: xfs_growfs /
+      when: root_fstype == 'xfs'
 
-- name: Resize ext4 filesystem on plain partition
-  command: /sbin/resize2fs {{ root_device.stdout }}
-  when:
-    - not is_lvm
-    - "'ext4' in root_fstype_plain.stdout"
-
-- name: Resize XFS filesystem on plain partition
-  command: xfs_growfs /
-  when:
-    - not is_lvm
-    - "'xfs' in root_fstype_plain.stdout"
+    - name: Resize btrfs filesystem
+      command: btrfs filesystem resize max /
+      when: root_fstype == 'btrfs'
