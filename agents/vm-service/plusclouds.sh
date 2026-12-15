@@ -6,25 +6,30 @@
 # - Make sure that the plusclouds-on-boot.service is also deployed on the VM.
 #
 # This runs on every boot (Type=oneshot, WantedBy=multi-user.target), so it
-# must be safe to re-run even if a previous run left /tmp/pc-config behind
-# (crash, forced power-cycle, etc). set -e makes real failures show up as a
+# must be safe to re-run even after a crash or forced power-cycle. set -e makes real failures show up as a
 # failed unit in systemctl/journalctl instead of silently exiting 0.
 set -e
 
+# Stage the ISO contents in a private, root-only directory with an
+# unpredictable name. A fixed path in /tmp lets a local user pre-create it and
+# swap the playbook before root runs it, and would leave agent.yaml (agent
+# API key) readable to others. The trap removes it even if the run fails.
+umask 077
+STAGE="$(mktemp -d /run/pc-config.XXXXXX)"
+trap 'rm -rf "$STAGE"' EXIT
+
+# Leftover from earlier versions that staged in /tmp.
 rm -rf /tmp/pc-config
-mkdir -p /tmp/pc-config
 
 mkdir -p /mnt/tmp-configuration
-mount /dev/sr0 /mnt/tmp-configuration
-# trailing /. copies the directory's contents into /tmp/pc-config regardless
+mount -o ro,nosuid,nodev /dev/sr0 /mnt/tmp-configuration
+# trailing /. copies the directory's contents into "$STAGE" regardless
 # of whether it already existed - cp without it nests one level deeper
-# (/tmp/pc-config/tmp-configuration/...) when the destination pre-exists.
-cp /mnt/tmp-configuration/. /tmp/pc-config -R
+# ($STAGE/tmp-configuration/...) when the destination pre-exists.
+cp /mnt/tmp-configuration/. "$STAGE" -R
 umount /mnt/tmp-configuration
 sleep 1
 rm -rf /mnt/tmp-configuration
 
-cd /tmp/pc-config
+cd "$STAGE"
 ansible-playbook apply-configuration.yml -i localhost, -c local
-
-rm -rf /tmp/pc-config
