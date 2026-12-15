@@ -162,6 +162,37 @@
     - not boot_trigger_existing.results[2].stat.exists
   register: boot_unit_deploy
 
+# SSH host keys: images are templated with their host keys removed (see
+# cleanup.sh) so clones don't share them, but Debian-family sshd does not
+# regenerate missing keys at boot and fails to start without them. This unit
+# runs `ssh-keygen -A` (creates only the missing key types) before sshd.
+# It must be in place before the image is templated, and is independent of
+# plusclouds.sh so sshd never waits on the ansible run.
+# KEEP IN SYNC with plusclouds-ssh-hostkeys.service in this directory.
+- name: Deploy plusclouds-ssh-hostkeys.service if missing
+  copy:
+    dest: /etc/systemd/system/plusclouds-ssh-hostkeys.service
+    owner: root
+    group: root
+    mode: '0644'
+    force: false
+    content: |
+      [Unit]
+      Description=Generate missing SSH host keys before sshd starts
+      DefaultDependencies=no
+      After=local-fs.target
+      Before=sysinit.target ssh.service sshd.service ssh.socket sshd.socket
+      ConditionPathExists=/usr/bin/ssh-keygen
+
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/bin/ssh-keygen -A
+      RemainAfterExit=true
+
+      [Install]
+      WantedBy=sysinit.target
+  register: ssh_hostkeys_unit_deploy
+
 - name: Restore SELinux context for boot trigger files (RedHat family)
   command: "restorecon -v {{ item.dest }}"
   loop:
@@ -190,3 +221,8 @@
     name: plusclouds-on-boot
     enabled: true
   when: boot_trigger_existing.results[1].stat.exists or boot_unit_deploy is changed
+
+- name: Enable plusclouds-ssh-hostkeys unit
+  systemd:
+    name: plusclouds-ssh-hostkeys
+    enabled: true
