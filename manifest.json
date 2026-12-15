@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-15T20:48:04Z",
+  "generated_at": "2026-12-15T21:29:16Z",
   "files": {
     "agents/backup-agent/README.md": {"sha256": "18e6c912255647aa52fa804ff6d6c2a7eba278da4910b3ddefa137fda4c79fc1", "size": 1901},
     "agents/storaged/README.md": {"sha256": "daec070d647ec6cd3df8737d227c968dc54dab4a7fc725ae182f604b24081eb3", "size": 395},
@@ -26,10 +26,10 @@
     "capabilities/change-password/linux.yml": {"sha256": "d7bd777a9d03be9e9274bdc2d69db7667f43a5829ad69fa2c48761cb156f2be7", "size": 1814},
     "capabilities/change-password/windows.ps1": {"sha256": "ac680875cd4447920014191bf295e090977ad86b37d3b7ca99bbb1aa2f30596f", "size": 910},
     "capabilities/client-monitoring/linux.sh": {"sha256": "a68dfdf6082e1033679dbfed431c73f9ef1e8ebba00eff543b5d2b7daf0f8464", "size": 2405},
-    "capabilities/disk-resize/alma.yml": {"sha256": "b25f198d0c2bc1b65b7bfd9a727b1f6ec8f654b945d254850f7ca4449b5b98f3", "size": 5641},
-    "capabilities/disk-resize/debian12.yml": {"sha256": "7ce16fb586d18968a260656d6f08996cff71fa6d387431bfdb2ade37a9ac8200", "size": 5658},
-    "capabilities/disk-resize/ubuntu22.yml": {"sha256": "7824d70dfcce5c25d38a20850b212ad8424569996b71fed57c86ac09c89facbb", "size": 5428},
-    "capabilities/disk-resize/ubuntu24.yml": {"sha256": "7824d70dfcce5c25d38a20850b212ad8424569996b71fed57c86ac09c89facbb", "size": 5428},
+    "capabilities/disk-resize/alma.yml": {"sha256": "8b99870b45ddac4115c35d5ff349c36b5c50896dafd8cfeee24de7399218e22b", "size": 6869},
+    "capabilities/disk-resize/debian12.yml": {"sha256": "fad9a55aa643dc59262f289150ce60e1f1acd9a01f2d3f7de6d7329d8c94229e", "size": 6886},
+    "capabilities/disk-resize/ubuntu22.yml": {"sha256": "db98a27e8a22dd76dc55d5702fdd022d8032aa049d8516d51956ba1e9b2bebc7", "size": 6656},
+    "capabilities/disk-resize/ubuntu24.yml": {"sha256": "db98a27e8a22dd76dc55d5702fdd022d8032aa049d8516d51956ba1e9b2bebc7", "size": 6656},
     "capabilities/run-post-boot-script/linux.yml": {"sha256": "bdda80eb15d47f39149893f97e4b5b43cad4c65765d7a06bae45d63dbdb2b86b", "size": 529},
     "capabilities/run-startup-script/linux.yml": {"sha256": "4b0142c3043cc613dfaef4effbe355549ea434ec6533d004d8ffeafc31802d7b", "size": 709},
     "capabilities/service-roles/alertmanager/defaults.yml": {"sha256": "426d2544878ce6cc0db512734557117af7a1fa5898f4a35cf6dfe1ad8b229715", "size": 367},
