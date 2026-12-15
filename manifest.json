@@ -1,11 +1,11 @@
 {
-  "generated_at": "2026-12-15T18:30:02Z",
+  "generated_at": "2026-12-15T18:32:05Z",
   "files": {
     "agents/backup-agent/README.md": {"sha256": "18e6c912255647aa52fa804ff6d6c2a7eba278da4910b3ddefa137fda4c79fc1", "size": 1901},
     "agents/storaged/README.md": {"sha256": "daec070d647ec6cd3df8737d227c968dc54dab4a7fc725ae182f604b24081eb3", "size": 395},
     "agents/vm-service/agent.yaml": {"sha256": "59e6e7806dd415e0af3c767d5ed3c664a5f6177dbe5a0e408cd9bbf095140cd1", "size": 2726},
     "agents/vm-service/cleanup.sh": {"sha256": "17e55e6851ad47b57e3ce1df834e9edcaa1f8141d78e22862f95bb7e22164cda", "size": 352},
-    "agents/vm-service/deploy-service.yml": {"sha256": "e509b47219e442b3aeee4bca963c18ff69b351c0eddee09630d834e72722433f", "size": 2448},
+    "agents/vm-service/deploy-service.yml": {"sha256": "e4e31450ade979dde0664fd1c67f9317abfe1a4dae473c894f9c887d3d83811e", "size": 2448},
     "agents/vm-service/how-to-deploy-service.md": {"sha256": "ea515c955dfd07eb461b30ab250b7811e27b48f6d8e90279af6399818c4962a8", "size": 240},
     "agents/vm-service/install.sh": {"sha256": "67595ae94474f2d339cdeb843199e24f43706ae15804b7dfdce3aeb85dc3d994", "size": 1585},
     "agents/vm-service/plusclouds-agent.service": {"sha256": "279f54f1cc1c2afdc880198f96d355d1eef66676e62af821a6e3815f70de47f7", "size": 1390},
