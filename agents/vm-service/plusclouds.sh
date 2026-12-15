@@ -3,7 +3,7 @@
 #
 # - This file should be deployed under /usr/local/bin folder with plusclouds.sh filename. Also you should make chmod +x
 #   to the file.
-# - Make sure that the plusclouds.service is also deployed on the VM.
+# - Make sure that the plusclouds-on-boot.service is also deployed on the VM.
 #
 # This runs on every boot (Type=oneshot, WantedBy=multi-user.target), so it
 # must be safe to re-run even if a previous run left /tmp/pc-config behind
