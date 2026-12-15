@@ -92,7 +92,7 @@
     # that are not partitions (e.g. an LVM PV on a whole disk).
     # growpart exits non-zero when there is nothing to grow (NOCHANGE); that
     # is not an error.
-    - name: Grow partition backing {{ item }}
+    - name: Grow partition backing each target device
       shell: |
         set -u
         dev=$(readlink -f "{{ item }}")
@@ -126,7 +126,7 @@
       pause:
         seconds: 2
 
-    - name: Resize LVM physical volume {{ item }}
+    - name: Resize LVM physical volumes
       command: pvresize {{ item }}
       loop: "{{ grow_targets }}"
       when: root_type == 'lvm'
