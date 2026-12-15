@@ -5,10 +5,15 @@
     state: directory
     mode: '0755'
 
-- name: Move agent.yaml to /etc/plusclouds/agent.yaml
-  command: mv agent.yaml /etc/plusclouds/agent.yaml
-  args:
-    chdir: "{{ package_dir | default(playbook_dir) }}"
+# Copy, not move: the config ISO is mounted read-only, so mv can't remove the source.
+- name: Copy agent.yaml to /etc/plusclouds/agent.yaml
+  copy:
+    src: "{{ package_dir | default(playbook_dir) }}/agent.yaml"
+    dest: /etc/plusclouds/agent.yaml
+    remote_src: true
+    owner: root
+    group: root
+    mode: '0644'
 
 - name: Ensure /var/log/plusclouds directory exists
   file:
@@ -22,12 +27,16 @@
     state: directory
     mode: '0755'
 
-- name: Move plusclouds binary to /usr/local/bin/plusclouds-agent
-  command: mv plusclouds.service /usr/local/bin/plusclouds-agent
-  args:
-    chdir: "{{ package_dir | default(playbook_dir) }}"
+- name: Copy plusclouds binary to /usr/local/bin/plusclouds-agent
+  copy:
+    src: "{{ package_dir | default(playbook_dir) }}/plusclouds.service"
+    dest: /usr/local/bin/plusclouds-agent
+    remote_src: true
+    owner: root
+    group: root
+    mode: '0755'
 
-# `mv` keeps the source mode. The binary arrives from the config ISO copy as
+# The binary arrives from the config ISO copy as
 # 0644, so systemd fails every start with status=203/EXEC. Set the mode
 # explicitly instead of relying on the source file's bit.
 - name: Ensure plusclouds-agent binary is executable
@@ -41,13 +50,17 @@
   command: test -x /usr/local/bin/plusclouds-agent
   changed_when: false
 
-- name: Move plusclouds-agent.service to /etc/systemd/system
-  command: mv plusclouds-agent.service /etc/systemd/system/plusclouds-agent.service
-  args:
-    chdir: "{{ package_dir | default(playbook_dir) }}"
+- name: Copy plusclouds-agent.service to /etc/systemd/system
+  copy:
+    src: "{{ package_dir | default(playbook_dir) }}/plusclouds-agent.service"
+    dest: /etc/systemd/system/plusclouds-agent.service
+    remote_src: true
+    owner: root
+    group: root
+    mode: '0644'
 
-# `mv` preserves the source SELinux context (e.g. tmp_t from /tmp/pc-config)
-# instead of relabeling to systemd_unit_file_t/bin_t. Under enforcing SELinux
+# A copied file can still carry the wrong SELinux context (e.g. tmp_t from /tmp/pc-config)
+# instead of being relabeled to systemd_unit_file_t/bin_t. Under enforcing SELinux
 # (default on RHEL-family, unlike Ubuntu/Debian) systemd then can't see the
 # unit at all, and the agent binary can fail to exec.
 - name: Restore SELinux context for plusclouds files (RedHat family)
