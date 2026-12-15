@@ -94,24 +94,57 @@
         fi
         part=$(cat "/sys/class/block/$name/partition")
         disk=$(lsblk -no PKNAME "$dev" | head -n1)
+        pttype=$(blkid -p -o value -s PTTYPE "/dev/$disk" 2>/dev/null)
         # Move the GPT backup header to the end of a grown disk. Only on GPT:
         # sgdisk would otherwise convert an MBR disk.
-        if [ "$(blkid -p -o value -s PTTYPE "/dev/$disk" 2>/dev/null)" = "gpt" ]; then
+        if [ "$pttype" = "gpt" ]; then
           sgdisk -e "/dev/$disk" >/dev/null 2>&1 || true
         fi
         partprobe "/dev/$disk" >/dev/null 2>&1 || true
-        if out=$(growpart "/dev/$disk" "$part" 2>&1); then
-          echo "GREW: /dev/$disk partition $part"
-        elif echo "$out" | grep -q '^NOCHANGE'; then
-          echo "NOCHANGE: $out"
-        else
-          echo "WARN: growpart /dev/$disk $part failed: $out"
+
+        grow() {
+          if out=$(growpart "/dev/$disk" "$1" 2>&1); then
+            echo "GREW: /dev/$disk partition $1"
+          elif echo "$out" | grep -q '^NOCHANGE'; then
+            echo "NOCHANGE: /dev/$disk partition $1"
+          else
+            echo "WARN: growpart /dev/$disk $1 failed: $out"
+            return 1
+          fi
+        }
+
+        # A logical partition (MBR, number >= 5) lives inside an extended
+        # partition. Growing it past the end of that container gives an invalid
+        # table, so the extended partition has to be grown first.
+        if [ "$pttype" = "dos" ] && [ "$part" -ge 5 ]; then
+          for p in /sys/class/block/"$disk"/"$disk"*/partition; do
+            [ -r "$p" ] || continue
+            n=$(cat "$p")
+            t=$(sfdisk --part-type "/dev/$disk" "$n" 2>/dev/null | tr -d '[:space:]' | tr 'A-F' 'a-f')
+            case "$t" in
+              5|f|85)
+                grow "$n" || exit 0
+                partprobe "/dev/$disk" >/dev/null 2>&1 || true
+                sleep 1
+                ;;
+            esac
+          done
         fi
+        grow "$part" || true
       args:
         executable: /bin/bash
       register: growpart_result
       loop: "{{ grow_targets }}"
       changed_when: "'GREW' in growpart_result.stdout"
+
+    # Without -v ansible hides stdout of ok tasks, which would hide a failed
+    # grow. Surface the per-device result (GREW / NOCHANGE / SKIP / WARN).
+    - name: Report partition grow results
+      debug:
+        msg: "{{ item.stdout_lines }}"
+      loop: "{{ growpart_result.results | default([]) }}"
+      loop_control:
+        label: "{{ item.item }}"
 
     - name: Wait for kernel to settle
       pause:
