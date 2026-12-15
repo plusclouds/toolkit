@@ -71,16 +71,20 @@
   when: ansible_facts.os_family == "RedHat"
 
 # Boot trigger: plusclouds.sh (mounts the config ISO and runs ansible) plus its
-# oneshot unit make the VM re-apply its configuration on every boot. They are
-# only deployed when missing - when this playbook is itself running from that
-# boot trigger, both already exist and are left untouched.
+# oneshot unit make the VM re-apply its configuration on every boot. This
+# playbook deploys both itself, with the content embedded below, so nothing
+# beyond the playbook has to be present on the config ISO. They are only
+# written when missing: when this playbook is itself running from the boot
+# trigger, both already exist and are left untouched.
 #
-# The ISO root already has a file named plusclouds.service (it is the agent
-# binary, see above), so the boot unit is named plusclouds-on-boot.service
-# everywhere. VMs provisioned earlier have the same unit installed as
-# plusclouds.service; that counts as "already deployed" so they never end up
-# with two units that both run plusclouds.sh on boot.
-# Older ISOs don't carry these two files; the stat guards skip them there.
+# KEEP IN SYNC with plusclouds.sh and plusclouds-on-boot.service in this
+# directory (the standalone copies used for manual installs).
+#
+# The boot unit is named plusclouds-on-boot.service because the config ISO
+# already has a plusclouds.service (the agent binary, see above). VMs
+# provisioned earlier have the same unit installed as plusclouds.service;
+# that counts as "already deployed" so they never end up with two units that
+# both run plusclouds.sh on boot.
 - name: Check for existing boot trigger files
   stat:
     path: "{{ item }}"
@@ -90,39 +94,67 @@
     - /etc/systemd/system/plusclouds.service
   register: boot_trigger_existing
 
-- name: Check for boot trigger files in the config package
-  stat:
-    path: "{{ package_dir | default(playbook_dir) }}/{{ item }}"
-  loop:
-    - plusclouds.sh
-    - plusclouds-on-boot.service
-  register: boot_trigger_package
-
 - name: Deploy plusclouds.sh boot script if missing
   copy:
-    src: "{{ package_dir | default(playbook_dir) }}/plusclouds.sh"
     dest: /usr/local/bin/plusclouds.sh
-    remote_src: true
     owner: root
     group: root
     mode: '0755'
-  when:
-    - not boot_trigger_existing.results[0].stat.exists
-    - boot_trigger_package.results[0].stat.exists
+    content: |
+      #!/bin/bash
+      # This is the bootup script which is running when the linux servers booted up to configure the machine
+      #
+      # - This file should be deployed under /usr/local/bin folder with plusclouds.sh filename. Also you should make chmod +x
+      #   to the file.
+      # - Make sure that the plusclouds-on-boot.service is also deployed on the VM.
+      #
+      # This runs on every boot (Type=oneshot, WantedBy=multi-user.target), so it
+      # must be safe to re-run even if a previous run left /tmp/pc-config behind
+      # (crash, forced power-cycle, etc). set -e makes real failures show up as a
+      # failed unit in systemctl/journalctl instead of silently exiting 0.
+      set -e
+
+      rm -rf /tmp/pc-config
+      mkdir -p /tmp/pc-config
+
+      mkdir -p /mnt/tmp-configuration
+      mount /dev/sr0 /mnt/tmp-configuration
+      # trailing /. copies the directory's contents into /tmp/pc-config regardless
+      # of whether it already existed - cp without it nests one level deeper
+      # (/tmp/pc-config/tmp-configuration/...) when the destination pre-exists.
+      cp /mnt/tmp-configuration/. /tmp/pc-config -R
+      umount /mnt/tmp-configuration
+      sleep 1
+      rm -rf /mnt/tmp-configuration
+
+      cd /tmp/pc-config
+      ansible-playbook apply-configuration.yml -i localhost, -c local
+
+      rm -rf /tmp/pc-config
+  when: not boot_trigger_existing.results[0].stat.exists
   register: boot_script_deploy
 
 - name: Deploy plusclouds-on-boot.service boot unit if missing
   copy:
-    src: "{{ package_dir | default(playbook_dir) }}/plusclouds-on-boot.service"
     dest: /etc/systemd/system/plusclouds-on-boot.service
-    remote_src: true
     owner: root
     group: root
     mode: '0644'
+    content: |
+      [Unit]
+      Description=Run Ansible VM Setup Script on Boot
+      After=network.target
+
+      [Service]
+      ExecStart=/usr/local/bin/plusclouds.sh
+      Type=oneshot
+      RemainAfterExit=true
+
+      [Install]
+      WantedBy=multi-user.target
   when:
     - not boot_trigger_existing.results[1].stat.exists
     - not boot_trigger_existing.results[2].stat.exists
-    - boot_trigger_package.results[1].stat.exists
   register: boot_unit_deploy
 
 - name: Restore SELinux context for boot trigger files (RedHat family)
