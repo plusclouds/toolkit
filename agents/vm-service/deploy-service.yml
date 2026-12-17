@@ -7,6 +7,7 @@
 
 # Copy, not move: the config ISO is mounted read-only, so mv can't remove the source.
 - name: Copy agent.yaml to /etc/plusclouds/agent.yaml
+  register: agent_yaml_deploy
   copy:
     src: "{{ package_dir | default(playbook_dir) }}/agent.yaml"
     dest: /etc/plusclouds/agent.yaml
@@ -210,7 +211,9 @@
   systemd:
     name: plusclouds-agent
     enabled: true
-    state: started
+    # A migrated/cloned disk already has the service enabled, so systemd started it
+    # at boot with the OLD agent.yaml. Restart only when the yaml actually changed.
+    state: "{{ 'restarted' if agent_yaml_deploy is changed else 'started' }}"
 
 # Enable only, never start: plusclouds-on-boot.service is a oneshot that runs
 # plusclouds.sh, which mounts /dev/sr0 and re-runs this very playbook. Starting
